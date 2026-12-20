@@ -175,4 +175,46 @@ class TicketPricingTest {
     void finalPriceInvalidAgeThrows(int age, boolean weekend, int groupSize) {
         assertThrows(IllegalArgumentException.class, () -> tp.finalPrice(age, weekend, groupSize));
     }
+
+    // ---------------------------------------------------------------
+    // PR #2 — mutation testing-ийн дараах нэмэлт тестүүд
+    // ---------------------------------------------------------------
+
+    @ParameterizedTest(name = "M: finalPrice({0}, {1}, {2}) = {3}")
+    @CsvSource({
+        "5,   true,  10, 0",
+        "6,   true,  10, 5100",
+        "17,  false, 10, 4250",
+        "18,  true,  11, 10200",
+        "64,  false, 10, 8500",
+        "65,  true,  10, 4080",
+        "120, true,  1,  4800"
+    })
+    @DisplayName("finalPrice: насны анги x weekend x бүлгийн хослолууд")
+    void finalPriceCombinationsForEveryAgeClass(int age, boolean weekend, int groupSize, int expected) {
+        assertEquals(expected, tp.finalPrice(age, weekend, groupSize),
+                "finalPrice(" + age + ", " + weekend + ", " + groupSize + ")");
+    }
+
+    @Test
+    @DisplayName("finalPrice: бүх хүчинтэй оролтод спецификацийн шинжүүд биелнэ")
+    void finalPriceInvariantsHoldForAllValidInputs() {
+        for (int age = 0; age <= 120; age++) {
+            int base = tp.basePrice(age);
+            for (int groupSize = 1; groupSize <= 12; groupSize++) {
+                int weekday = tp.finalPrice(age, false, groupSize);
+                int weekend = tp.finalPrice(age, true, groupSize);
+                String ctx = "age=" + age + ", groupSize=" + groupSize;
+                assertTrue(weekday >= 0, "сөрөг биш: " + ctx);
+                assertTrue(weekend >= weekday, "weekend >= weekday: " + ctx);
+                if (groupSize >= 10) {
+                    assertEquals(base * 85 / 100, weekday, "бүлэг, ажлын өдөр: " + ctx);
+                    assertEquals((base + base * 20 / 100) * 85 / 100, weekend, "бүлэг, амралтын өдөр: " + ctx);
+                } else {
+                    assertEquals(base, weekday, "жижиг бүлэг, ажлын өдөр: " + ctx);
+                    assertEquals(base + base * 20 / 100, weekend, "жижиг бүлэг, амралтын өдөр: " + ctx);
+                }
+            }
+        }
+    }
 }
